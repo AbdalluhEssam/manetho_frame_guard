@@ -41,11 +41,29 @@ class _CameraScreenState extends State<CameraScreen> {
 
   @override
   void dispose() {
+    unawaited(_shutdown());
+    super.dispose();
+  }
+
+  /// Tears the stream down before the controller, in that order.
+  ///
+  /// stopImageStream() on an already disposed controller throws, so the two
+  /// cannot be fired in parallel.
+  Future<void> _shutdown() async {
     final stream = _stream;
     final controller = _controller;
-    if (stream != null) unawaited(stream.stop());
-    if (controller != null) unawaited(controller.dispose());
-    super.dispose();
+    _stream = null;
+    _controller = null;
+    try {
+      await stream?.stop();
+    } on CameraException {
+      // The platform side is already gone; nothing left to stop.
+    }
+    try {
+      await controller?.dispose();
+    } on CameraException {
+      // Same.
+    }
   }
 
   Future<void> _start() async {
@@ -74,7 +92,13 @@ class _CameraScreenState extends State<CameraScreen> {
         // Some devices refuse the focus call; the default mode is fine.
       }
       final stream = FrameStream(controller: controller, onUpdate: _onUpdate);
-      await stream.start();
+      try {
+        await stream.start();
+      } on Object {
+        // Without this the camera stays open and a retry fails with "in use".
+        await controller.dispose();
+        rethrow;
+      }
       if (!mounted) {
         await stream.stop();
         await controller.dispose();
@@ -85,15 +109,30 @@ class _CameraScreenState extends State<CameraScreen> {
         _stream = stream;
       });
     } on CameraException catch (error) {
-      setState(() {
-        _error = 'Camera error: ${error.description ?? error.code}';
-      });
+      if (!mounted) return;
+      setState(() => _error = _cameraErrorMessage(error));
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _error = 'Camera failed to start: $error');
+    }
+  }
+
+  /// Turns the plugin's error codes into something a person can act on.
+  String _cameraErrorMessage(CameraException error) {
+    switch (error.code) {
+      case 'CameraAccessDenied':
+      case 'CameraAccessDeniedWithoutPrompt':
+      case 'CameraAccessRestricted':
+        return 'Camera permission is off. Turn it on for Frame Guard in Settings, '
+            'then tap Try again.';
+      default:
+        return 'Camera error: ${error.description ?? error.code}';
     }
   }
 
   void _onUpdate(FrameStreamUpdate update) {
-    final decision = _gate.update(update.report, update.at);
     if (!mounted) return;
+    final decision = _gate.update(update.report, update.at);
     setState(() {
       _report = update.report;
       _stats = update.stats;
@@ -137,7 +176,20 @@ class _CameraScreenState extends State<CameraScreen> {
       try {
         return await controller.takePicture();
       } finally {
-        await _stream?.resume();
+        try {
+          await _stream?.resume();
+        } on CameraException catch (error) {
+          // The stream did not come back, so nothing is being analysed any
+          // more. Close the gate: leaving it open would keep the button
+          // enabled on a frame that is no longer being checked.
+          _gate.reset();
+          if (mounted) {
+            setState(() => _gateOpen = false);
+            _showSnack(
+              'Preview stream did not restart: ${error.description ?? error.code}',
+            );
+          }
+        }
       }
     }
   }
@@ -253,7 +305,7 @@ class _CameraScreenState extends State<CameraScreen> {
     }
     final progress = report == null
         ? ''
-        : '  (${_gate.cleanFrames}/8 clean frames)';
+        : '  (${_gate.cleanFrames}/${_gate.openAfterCleanFrames} clean frames)';
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

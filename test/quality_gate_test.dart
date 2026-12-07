@@ -110,6 +110,96 @@ void main() {
     expect(gate.cleanFrames, 0);
   });
 
+  test('7 clean frames over 600 ms stay closed: the frame count binds', () {
+    final gate = QualityGate();
+    var open = false;
+    for (var i = 0; i < 7; i++) {
+      open = gate
+          .update(_report(), start.add(Duration(milliseconds: 100 * i)))
+          .isOpen;
+    }
+    expect(open, isFalse);
+    expect(gate.cleanFrames, 7);
+  });
+
+  test('opens at exactly the dwell boundary: 8 frames and exactly 500 ms', () {
+    final gate = QualityGate();
+    var decision = gate.update(_report(), start);
+    for (var i = 1; i < 8; i++) {
+      decision = gate.update(
+        _report(),
+        start.add(Duration(milliseconds: (500 / 7 * i).round())),
+      );
+    }
+    // The 8th frame lands exactly on 500 ms: both conditions hold at once.
+    expect(decision.cleanFrames, 8);
+    expect(decision.isOpen, isTrue);
+    expect(decision.changed, isTrue);
+  });
+
+  test('one millisecond short of the dwell stays closed', () {
+    final gate = QualityGate();
+    var open = false;
+    // 8 clean frames by 100 ms apart, then hold clean but step back to 499 ms.
+    for (var i = 0; i < 8; i++) {
+      open = gate
+          .update(_report(), start.add(Duration(milliseconds: 20 * i)))
+          .isOpen;
+    }
+    expect(open, isFalse, reason: '8 frames but only 140 ms of dwell');
+    open = gate
+        .update(_report(), start.add(const Duration(milliseconds: 499)))
+        .isOpen;
+    expect(open, isFalse, reason: '499 ms is short of the 500 ms dwell');
+    open = gate
+        .update(_report(), start.add(const Duration(milliseconds: 500)))
+        .isOpen;
+    expect(open, isTrue, reason: 'exactly 500 ms satisfies the dwell');
+  });
+
+  test('a bad frame mid-run restarts both the count and the dwell', () {
+    final gate = QualityGate();
+    for (var i = 0; i < 7; i++) {
+      gate.update(_report(), start.add(Duration(milliseconds: 60 * i)));
+    }
+    expect(gate.cleanFrames, 7);
+    gate.update(_report(brightness: false), start.add(const Duration(milliseconds: 400)));
+    expect(gate.cleanFrames, 0);
+
+    // 8 clean frames from 500 ms would be 1100 ms: the dwell is already
+    // satisfied, so only the count is left, and 7 is not enough.
+    var open = false;
+    for (var i = 0; i < 7; i++) {
+      open = gate
+          .update(_report(), start.add(Duration(milliseconds: 500 + 100 * i)))
+          .isOpen;
+    }
+    expect(open, isFalse, reason: 'the count restarted, so 7 is still short');
+    open = gate
+        .update(_report(), start.add(const Duration(milliseconds: 1200)))
+        .isOpen;
+    expect(open, isTrue);
+  });
+
+  test('two bad frames do not close an open gate, three do', () {
+    final gate = QualityGate();
+    var at = start;
+    for (var i = 0; i < 20; i++) {
+      gate.update(_report(), at);
+      at = at.add(const Duration(milliseconds: 100));
+    }
+    expect(gate.isOpen, isTrue);
+    gate.update(_report(tilt: false), at);
+    at = at.add(const Duration(milliseconds: 100));
+    expect(gate.isOpen, isTrue, reason: 'hysteresis: one bad frame is tolerated');
+    gate.update(_report(tilt: false), at);
+    at = at.add(const Duration(milliseconds: 100));
+    expect(gate.isOpen, isTrue, reason: 'two bad frames are still tolerated');
+    final decision = gate.update(_report(tilt: false), at);
+    expect(decision.isOpen, isFalse);
+    expect(decision.changed, isTrue);
+  });
+
   test('the default gate constants are the documented ones', () {
     final gate = QualityGate();
     expect(gate.openAfterCleanFrames, 8);

@@ -67,7 +67,7 @@ written, with one addition: `roi.dart` as its own file, so the crop is testable 
 > the output.
 
 Purpose: prove the metrics behave, and pin the thresholds. Kept: 42 tests, all passing on
-the first run. Two tests exist specifically to record limitations (a flat grey frame
+the first run (52 after the review pass below, which added boundary and lifecycle cases). Two tests exist specifically to record limitations (a flat grey frame
 fails blur; a missing sensor does not block capture) rather than to make the code look
 better than it is.
 

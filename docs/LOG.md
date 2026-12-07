@@ -248,3 +248,53 @@ before anyone builds this.
 What this does not change: nothing has run on a phone. The device table in
 MEASUREMENTS.md is still empty, and a debug arm64 build is not a release build.
 
+## 13:50 - self-review pass before hand-off
+
+Tried: read every file in `lib/` and `test/` as a reviewer rather than as the author,
+looking for lifecycle and boundary defects rather than for style. Then ran
+`flutter test`, `flutter analyze`, `dart run tool/threshold_sweep.dart` and
+`dart run tool/benchmark_analysis.dart` again.
+
+Expected: a few real bugs in the camera plumbing, and the four judgement values
+(`kMinLaplacianVariance`, `kDefaultCropFraction`, the roll formula, the portrait lock)
+either confirmed or contradicted by fresh numbers.
+
+Happened: four real defects, all in the camera layer or in one message string, none in
+the metric maths or the gate.
+
+1. `FrameStream._onImage` had no timeout on the analysis future. One hung isolate would
+   leave the busy flag set forever, so analysis would stop silently, possibly with the
+   gate already open. It is now bounded by `kAnalysisTimeout` (2 s): the frame is counted
+   as dropped and the next one runs.
+2. `FrameStream.start()` left the accelerometer subscription alive when
+   `startImageStream` threw, so a retry stacked a second subscription. It now cancels and
+   rethrows. `resume()` had the same shape and is fixed the same way.
+3. `CameraScreen.dispose()` fired `stream.stop()` and `controller.dispose()` in parallel.
+   `stopImageStream()` on an already disposed controller throws; the two are now
+   sequenced in `_shutdown()`. A failed `stream.start()` disposed the controller but left
+   the field pointing at it, which would have made a retry fail with "camera in use".
+4. `_takeStill` swallowed a failed `resume()` in a `finally`, which left the preview
+   stream dead and the gate open on a frame nothing was checking any more. That failure
+   now resets the gate, says so in a snack bar, and disables capture.
+
+Also fixed, smaller: permission denial (`CameraAccessDenied*`, `CameraAccessRestricted`)
+now says to turn the camera on in Settings instead of printing a plugin error code; a
+JPEG frame, or a plane too short to hold the image, is skipped instead of analysed as if
+it were luma; the banner reads the frame target from the gate instead of a hard-coded
+`/8`; and the glare message no longer says "in the top" (it says "at the top").
+
+Left alone on purpose: `QualityGate` (8 frames / 500 ms / 3 bad, and the `_cleanSince`
+semantics, are correct at the boundary, and are now tested at exactly 499 ms and exactly
+500 ms), `extractRoiFromYPlane` (the bounds hold on odd frame sizes with padded strides,
+now tested at 801x601 and 641x481), and all four threshold constants.
+
+Tests: 42 -> 52, all passing. The new ones cover the gate boundary, a bad frame
+restarting both conditions, hysteresis at two bad frames, odd-dimension ROI crops, a frame
+smaller than the ROI, and the glare side wording.
+
+Fresh benchmark: 1.68 ms mean per frame and a 2.72 ms isolate median, so the MEASUREMENTS
+tables were updated and the earlier run is recorded next to them rather than deleted. The
+threshold sweep is unchanged (2637 / 251 / 240 / 84 / 0), so the blur floor of 90 stands.
+
+Next: nothing here changes what the phone has to answer. The device table in
+MEASUREMENTS.md is still empty.

@@ -12,6 +12,13 @@ import '../analysis/roi.dart';
 /// not 30, and the analysis is the expensive part.
 const int kDefaultAnalyseEveryNthFrame = 3;
 
+/// A frame that takes longer than this is abandoned so the stream cannot wedge.
+///
+/// Isolate.run cannot be cancelled, so the work still finishes and its result is
+/// dropped; what matters is that the busy flag is released and the next frame
+/// gets analysed instead of the preview freezing on a stale verdict.
+const Duration kAnalysisTimeout = Duration(seconds: 2);
+
 /// One-pole coefficient for the accelerometer. At the 20 ms game interval this
 /// settles in about 100 ms: faster than a hand moves, slow enough to stop the
 /// tilt chip flickering.
@@ -122,7 +129,16 @@ class FrameStream {
       _roll = null;
       _pitch = null;
     });
-    await controller.startImageStream(_onImage);
+    try {
+      await controller.startImageStream(_onImage);
+    } on Object {
+      // A failed start must not leave the sensor subscription behind, or a
+      // retry would stack a second one.
+      _running = false;
+      await _accelerometerSubscription?.cancel();
+      _accelerometerSubscription = null;
+      rethrow;
+    }
   }
 
   /// Stops analysing without tearing down the controller. Used around a still
@@ -138,7 +154,12 @@ class FrameStream {
   Future<void> resume() async {
     if (_running) return;
     _running = true;
-    await controller.startImageStream(_onImage);
+    try {
+      await controller.startImageStream(_onImage);
+    } on Object {
+      _running = false;
+      rethrow;
+    }
   }
 
   Future<void> stop() async {
@@ -186,7 +207,7 @@ class FrameStream {
         pitch: _pitch,
         isUpright: _isUpright,
       ),
-    ).then((report) {
+    ).timeout(kAnalysisTimeout).then((report) {
       _analysedFrames++;
       _windowAnalysedFrames++;
       _lastAnalysisMicros = report.elapsedMicros;
@@ -194,7 +215,8 @@ class FrameStream {
         FrameStreamUpdate(report: report, stats: _stats(), at: at),
       );
     }).catchError((Object error) {
-      // One bad frame must not kill the stream; the next one is 100 ms away.
+      // One bad frame (or one timed out frame) must not kill the stream; the
+      // next one is 100 ms away.
       _droppedFrames++;
     }).whenComplete(() {
       _busy = false;
@@ -246,7 +268,13 @@ class FrameStream {
         rowStride: first.bytesPerRow,
       );
     }
+    if (group == ImageFormatGroup.jpeg) {
+      // A JPEG frame cannot be read as luma without decoding it. Skip the frame
+      // rather than analyse compressed bytes as if they were pixels.
+      return null;
+    }
     if (group == ImageFormatGroup.bgra8888 || first.bytesPerPixel == 4) {
+      if (first.bytes.length < first.bytesPerRow * image.height) return null;
       return _bgraToLuma(
         first.bytes,
         image.width,
@@ -254,7 +282,9 @@ class FrameStream {
         first.bytesPerRow,
       );
     }
-    // Unknown layout: treat it as a tight 8-bit plane rather than crash.
+    // Unknown layout: only trust it as a tight 8-bit plane when it is large
+    // enough to be one. Guessing would produce confident nonsense.
+    if (first.bytes.length < first.bytesPerRow * image.height) return null;
     return _GrayPlane(
       bytes: first.bytes,
       width: image.width,

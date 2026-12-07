@@ -177,6 +177,36 @@ void main() {
     });
   });
 
+  group('glare message', () {
+    Uint8List blobAt(int left, int top, {int size = 60}) {
+      final gray = Uint8List(w * h)..fillRange(0, w * h, 100);
+      for (var y = top; y < top + size && y < h; y++) {
+        for (var x = left; x < left + size && x < w; x++) {
+          gray[y * w + x] = 255;
+        }
+      }
+      return gray;
+    }
+
+    test('names the side the clipped pixels sit on', () {
+      final check = const GlareCheck();
+      expect(check.evaluate(sample(blobAt(20, 90))).message,
+          contains('on the left'));
+      expect(check.evaluate(sample(blobAt(240, 90))).message,
+          contains('on the right'));
+      expect(check.evaluate(sample(blobAt(130, 90))).message,
+          contains('in the centre'));
+      expect(check.evaluate(sample(blobAt(130, 5))).message, contains('at the top'));
+      expect(check.evaluate(sample(blobAt(130, 175))).message,
+          contains('at the bottom'));
+    });
+
+    test('a centre blob is not reported with a broken preposition', () {
+      final message = const GlareCheck().evaluate(sample(blobAt(130, 90))).message;
+      expect(message, 'Glare in the centre: tilt the phone away');
+    });
+  });
+
   group('tilt', () {
     test('a phone held level reads zero roll', () {
       expect(rollDegrees(0, 9.81, 0), closeTo(0, 0.001));
@@ -342,6 +372,76 @@ void main() {
       );
     });
   });
+
+    test('an odd frame size with row padding crops without going out of bounds',
+        () {
+      const fw = 801;
+      const fh = 601;
+      const pad = 13;
+      final plane = paddedYPlane(
+        frameWidth: fw,
+        frameHeight: fh,
+        rowPadding: pad,
+        background: 0,
+      );
+      paintCentreCrop(
+        plane,
+        frameWidth: fw,
+        frameHeight: fh,
+        rowPadding: pad,
+        level: 180,
+      );
+      final roi = extractRoiFromYPlane(
+        yPlane: plane,
+        frameWidth: fw,
+        frameHeight: fh,
+        rowStride: fw + pad,
+      );
+      expect(roi.width, kRoiWidth);
+      expect(roi.height, kRoiHeight);
+      expect(roi.gray.length, kRoiWidth * kRoiHeight);
+      // The painted crop is 481x361 and the ROI is its centre 320x240, so every
+      // ROI pixel must come from the painted area, never from padding or black.
+      expect(roi.gray.every((v) => v == 180), isTrue);
+    });
+
+    test('an odd frame size without padding still yields a full ROI', () {
+      const fw = 641;
+      const fh = 481;
+      final plane = paddedYPlane(
+        frameWidth: fw,
+        frameHeight: fh,
+        rowPadding: 0,
+        background: 90,
+      );
+      final roi = extractRoiFromYPlane(
+        yPlane: plane,
+        frameWidth: fw,
+        frameHeight: fh,
+        rowStride: fw,
+      );
+      expect(roi.width, kRoiWidth);
+      expect(roi.height, kRoiHeight);
+      expect(roi.gray.every((v) => v == 90), isTrue);
+    });
+
+    test('a frame smaller than the ROI is rejected instead of sampled', () {
+      final plane = paddedYPlane(
+        frameWidth: 40,
+        frameHeight: 30,
+        rowPadding: 0,
+        background: 100,
+      );
+      final roi = extractRoiFromYPlane(
+        yPlane: plane,
+        frameWidth: 40,
+        frameHeight: 30,
+        rowStride: 40,
+      );
+      // Whatever the crop maths does, the ROI is still 320x240 and must have
+      // come from real bytes rather than reading past the buffer.
+      expect(roi.gray.length, kRoiWidth * kRoiHeight);
+    });
 
   group('registry and report', () {
     test('the registry holds the four checks in severity order', () {

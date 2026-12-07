@@ -22,19 +22,26 @@ four checks.
 
 | metric | value |
 |---|---|
-| mean | 2.31 ms |
-| median | 2.28 ms |
-| p95 | 2.49 ms |
-| max | 2.91 ms |
-| headroom at 10 analyses/s | 43x |
+| mean | 1.68 ms |
+| median | 1.65 ms |
+| p95 | 1.81 ms |
+| max | 2.23 ms |
+| headroom at 10 analyses/s | 59.6x |
+
+Run-to-run spread on this machine, same code, same 60 runs: an earlier run measured
+2.31 ms mean and 2.49 ms p95. The box is a shared vCPU, so read these as "a couple of
+milliseconds" rather than a fixed figure; what carries over to the phone is the ratio
+to the 100 ms frame budget.
 
 ### Isolate round trip (`Isolate.run`: spawn + copy + analyse)
 
 | metric | value |
 |---|---|
 | runs | 15 |
-| median | 3.74 ms |
-| max | 9.60 ms |
+| median | 2.72 ms |
+| max | 7.24 ms |
+
+An earlier run on the same machine: 3.74 ms median, 9.60 ms max.
 
 Read this as: the spawn is the expensive part, not the maths. At 10 analyses per second
 the round trip uses under 4% of the wall clock. A phone CPU will be slower; the ratio
@@ -75,12 +82,13 @@ From `dart run tool/benchmark_analysis.dart`:
 | tilted 9 deg | mean 106.6 | 2637 | 0.00% | 9.0 deg |
 
 The glare blob is 90 px in radius on a 1440x1080 frame: it is caught on both signals
-(4.42% of the ROI above 250, and a 65 px unbroken run, against limits of 2.5% and 57 px
-across / 43 px down).
+(4.42% of the ROI above 250, and a 65 px unbroken run, against limits of 2.5% and 58 px
+across / 43 px down; a run passes when it is no longer than the limit, so 58 px across
+passes and 59 px fails).
 
 ### Tests
 
-`flutter test`: 42 tests, 42 passed (`00:01 +42: All tests passed!`).
+`flutter test`: 52 tests, 52 passed (`00:00 +52: All tests passed!`).
 `flutter analyze`: no issues.
 
 ### Android build

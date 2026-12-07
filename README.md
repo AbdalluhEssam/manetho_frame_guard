@@ -42,7 +42,7 @@ change either way, because it always reads a downscaled ROI.
 Tests and static analysis:
 
 ```bash
-flutter test      # 42 tests
+flutter test      # 52 tests
 flutter analyze   # no issues
 ```
 
@@ -55,7 +55,7 @@ dart run tool/threshold_sweep.dart      # Laplacian variance across subjects
 
 ## What is verified, and what is not
 
-Verified here: the four metric functions and the ROI maths against synthetic frames (42
+Verified here: the four metric functions and the ROI maths against synthetic frames (52
 tests), the gate state machine against a fake clock, the cost of one frame, and the
 variance numbers the blur threshold is based on.
 

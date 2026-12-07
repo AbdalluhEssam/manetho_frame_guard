@@ -63,8 +63,10 @@ class GlareCheck extends FrameCheck {
     final x = stats.centroidX;
     final y = stats.centroidY;
     if (x == null || y == null) return 'on the subject';
-    final horizontal = x < 0.38 ? 'on the left' : (x > 0.62 ? 'on the right' : 'in the middle');
-    final vertical = y < 0.38 ? 'top' : (y > 0.62 ? 'bottom' : 'centre');
-    return horizontal == 'in the middle' ? 'in the $vertical' : horizontal;
+    final horizontal =
+        x < 0.38 ? 'on the left' : (x > 0.62 ? 'on the right' : null);
+    final vertical = y < 0.38 ? 'at the top' : (y > 0.62 ? 'at the bottom' : null);
+    if (horizontal != null) return horizontal;
+    return vertical ?? 'in the centre';
   }
 }
