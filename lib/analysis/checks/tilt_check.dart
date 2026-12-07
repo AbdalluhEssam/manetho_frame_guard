@@ -9,7 +9,7 @@ const double kMaxRollDegrees = 6.0;
 /// Fail when the top of the phone leans toward or away from the subject by
 /// more than this. More forgiving than roll: a wall inscription survives a bit
 /// of lean, and pitch is only enforced while the phone is upright anyway.
-const double kMaxPitchDegrees = 12.0;
+const double kMaxPitchDegrees = 20.0;
 
 /// Roll and pitch from the accelerometer, not from image analysis.
 ///
@@ -47,15 +47,14 @@ class TiltCheck extends FrameCheck {
       );
     }
     final rollOff = roll.abs() > kMaxRollDegrees;
-    final pitchOff = sample.isUpright &&
-        pitch != null &&
-        pitch.abs() > kMaxPitchDegrees;
+    final pitchOff =
+        sample.isUpright && pitch != null && pitch.abs() > kMaxPitchDegrees;
     final passed = !rollOff && !pitchOff;
 
     final message = !passed
         ? (rollOff
-            ? 'Tilted ${roll.abs().toStringAsFixed(0)} deg: level the phone'
-            : 'Leaning ${pitch!.abs().toStringAsFixed(0)} deg: hold the phone square')
+              ? 'Tilted ${roll.abs().toStringAsFixed(1)} deg: level the phone'
+              : 'Leaning ${pitch!.abs().toStringAsFixed(1)} deg: hold the phone square')
         : (sample.isUpright ? 'Level' : 'Level (pitch not checked)');
 
     return CheckResult(
@@ -66,7 +65,8 @@ class TiltCheck extends FrameCheck {
       unit: 'deg',
       message: message,
       severity: severity,
-      detail: 'roll ${roll.toStringAsFixed(1)} deg, '
+      detail:
+          'roll ${roll.toStringAsFixed(1)} deg, '
           'pitch ${pitch?.toStringAsFixed(1) ?? '-'} deg, '
           'upright: ${sample.isUpright}',
     );

@@ -4,6 +4,10 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Frame Guard uses the camera to check whether the current frame is sharp, level and well lit before you capture.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Frame Guard uses motion data to check whether the phone is level before you capture.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Frame Guard adds your captured photos to your Photos library.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

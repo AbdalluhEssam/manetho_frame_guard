@@ -10,17 +10,18 @@ gate, unit tested against synthetic frames.
 
 ## What it does
 
-- Live preview with a chip per check: brightness, sharpness, glare, level. Green/red plus
-  the number behind it, so nothing depends on colour alone.
-- Every frame is cropped to the centre 60%, box downscaled to 320x240 grayscale, and
-  analysed on a background isolate. The preview thread never does pixel maths.
+- Live viewfinder with a centring guide and one reading per check: brightness,
+  sharpness, glare and level. Icons and text carry the verdict alongside colour.
+- Each sampled frame is cropped to the centre 60%, box downscaled to 320×240 grayscale,
+  and analysed in a background isolate.
 - The capture button unlocks after 8 consecutive clean analysed frames and 500 ms of
-  clean frames, and re-locks after 3 consecutive failing frames.
-- One line per failing check, most urgent first: "Too dark: add light", "Hold steady:
-  frame is soft", "Glare on the left: tilt the phone away", "Tilted 9 deg: level the
-  phone".
-- Capture saves the full-resolution JPEG to the app documents directory and shows the
-  four metric values from the moment of capture.
+  clean frames. It stays enabled through one or two failing reports and locks on
+  the third consecutive failure. A clean report resets the failure count.
+- The banner gives the most urgent adjustment, and each reading exposes its own details.
+  Level accepts roll from −6° to +6°, inclusive. Upright pitch allows up to ±20°.
+- Capture adds the full-resolution JPEG to the Frame Guard album in Android Gallery
+  or to the Photos library on iOS. The app retains its own copy and shows the image
+  and readings from capture. If access is denied, the confirmation lets you retry.
 - Going to the background stops the camera stream and closes the gate, so the button can
   never be unlocked by a verdict from before the app was hidden.
 - A debug line under the chips shows preview fps, analysis fps, cost per frame and how
@@ -32,10 +33,17 @@ gate, unit tested against synthetic frames.
 cd manetho_frame_guard && flutter pub get && flutter run --release
 ```
 
-With a phone plugged in and USB debugging on. Tested toolchain: Flutter 3.50.2 / Dart
-3.14.2. Any Flutter 3.x should work; the only deprecation on 3.50 is
-`package:flutter/material.dart`, deliberately kept so the repo does not require a newer
-SDK.
+Run this with an Android phone connected and USB debugging enabled. The project targets
+Flutter 3.47.2 / Dart 3.13.2. Android uses JDK 17 and the SDK's NDK and CMake. The iOS
+project uses Swift Package Manager for its Flutter plugins.
+
+Platform build commands:
+
+```bash
+flutter build apk --release               # release mode using the debug keystore
+flutter build ios --debug --simulator     # iOS Simulator build
+flutter build ios --release --no-codesign # iOS device build without signing
+```
 
 If the preview stutters on your device, change `ResolutionPreset.high` to
 `ResolutionPreset.medium` in `lib/camera/camera_screen.dart`. The analysis cost does not
@@ -44,7 +52,7 @@ change either way, because it always reads a downscaled ROI.
 Tests and static analysis:
 
 ```bash
-flutter test      # 55 tests
+flutter test      # 60 tests
 flutter analyze   # no issues
 ```
 
@@ -55,16 +63,14 @@ dart run tool/benchmark_analysis.dart   # cost per frame, isolate round trip
 dart run tool/threshold_sweep.dart      # Laplacian variance across subjects
 ```
 
-## What is verified, and what is not
+## Verification
 
-Verified here: the four metric functions and the ROI maths against synthetic frames (55
-tests), the gate state machine against a fake clock, the cost of one frame, and the
-variance numbers the blur threshold is based on.
+The 60 tests cover the metrics, ROI maths, gate timing, and photo library bridge.
+The Android release has run on a physical PAX A920Pro. See `docs/MEASUREMENTS.md` for
+observations from the phone, the supplied recording and the synthetic benchmarks.
 
-Not verified, because it needs the physical phone: frame rates on the S25 Ultra, the
-gate's open time in practice, false alarms on real stone and on a coin, whether
-autofocus locks at 10-15 cm, and whether a still can be taken while the image stream is
-running. `docs/MEASUREMENTS.md` has a table for each of those, empty on purpose.
+Structured tests on engraved or embossed surfaces still need measurements for
+gate timing, false alarms and close-range autofocus.
 
 ## Layout
 

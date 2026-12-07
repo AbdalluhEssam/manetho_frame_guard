@@ -2,56 +2,71 @@
 import 'package:flutter/material.dart';
 
 import '../analysis/frame_check.dart';
-
-/// Green for a check that passed, red for one that did not. Colour is never the
-/// only signal: the icon and the value are there too, because red/green alone
-/// is unreadable for a lot of people and on a bright screen outdoors.
-const Color kPassColor = Color(0xFF32D74B);
-const Color kFailColor = Color(0xFFFF453A);
+import 'camera_palette.dart';
 
 /// One row per check: label, the number behind it, pass/fail.
 class MetricChip extends StatelessWidget {
-  const MetricChip({super.key, required this.result});
+  const MetricChip({super.key, required this.label, required this.result});
 
-  final CheckResult result;
+  final String label;
+  final CheckResult? result;
 
   @override
   Widget build(BuildContext context) {
-    final color = result.passed ? kPassColor : kFailColor;
+    final result = this.result;
+    final color = switch (result?.passed) {
+      true => CameraPalette.ready,
+      false => CameraPalette.warning,
+      null => CameraPalette.muted,
+    };
     final textTheme = Theme.of(context).textTheme;
-    return Tooltip(
-      message: result.detail ?? result.message,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: 0.7)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              result.passed ? Icons.check_circle : Icons.error,
-              size: 16,
-              color: color,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              result.label,
-              style: textTheme.labelLarge?.copyWith(color: Colors.white),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              result.valueText,
-              style: textTheme.labelLarge?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
+    // The Level number reports roll. A warning may also come from pitch.
+    final value = switch (result) {
+      null => '—',
+      CheckResult(id: 'tilt') => '${result.value.toStringAsFixed(1)}° roll',
+      _ => result.valueText,
+    };
+    final tile = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: CameraPalette.panel,
+        borderRadius: BorderRadius.circular(8),
       ),
+      child: Row(
+        children: [
+          Icon(
+            switch (result?.passed) {
+              true => Icons.check_circle_outline,
+              false => Icons.error_outline,
+              null => Icons.more_horiz,
+            },
+            size: 16,
+            color: color,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: textTheme.labelMedium),
+                Text(
+                  value,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (result == null) return tile;
+    return Tooltip(
+      message: '${result.message}\n${result.detail ?? result.valueText}',
+      child: tile,
     );
   }
 }

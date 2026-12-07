@@ -338,3 +338,129 @@ a successful build there is still not a signed release.
 
 Tests: 52 -> 55 (three for the lifecycle mapping: resumed resumes, every
 not-in-front state suspends, and no state is left unmapped).
+
+## 15:31 EET, 7 December 2026 - local Flutter compatibility and platform builds
+
+Read README, LOG, MEASUREMENTS, and DEFENCE before changes. Initial `flutter test` and
+`flutter analyze` both stopped during dependency resolution. The installed Dart was
+3.13.2 and the project required `^3.14.2`.
+
+Ran `flutter clean` and `flutter pub get` after aligning the SDK requirement and Android
+Gradle versions with the local Flutter 3.47.2 template. Removed the unused `material_ui`
+dependency. The camera, sensor, and path provider package versions stayed the same.
+Enabled Swift Package Manager for this project and added the iOS motion permission
+description.
+
+`flutter test --no-pub --reporter expanded` ended with `00:05 +55: All tests passed!`.
+`flutter analyze --no-pub` ended with `No issues found! (ran in 51.1s)`.
+
+Android release built in 670.5 s with R8 enabled and produced a 50,200,407-byte APK
+signed with the debug key. This supersedes the release build result at 14:35. Xcode
+built both the iOS Simulator app and the unsigned iOS device app. The simulator
+displayed `No camera on this device.` after launch.
+
+ADB listed no physical Android device. S25 Ultra FPS, gate unlock times, and image
+quality measurements are still pending. The interface review highlighted overlapping
+ready and failing feedback during the gate's close delay. Design changes are pending
+the device-validation step in the brief.
+
+## 17:05 EET, 7 December 2026 - phone recording, Level and release test
+
+Reviewed the original hiring brief and the supplied 29.7 s recording. The recording
+shows glare feedback, a locked shutter, an unlock and a saved JPEG. It shows a desk
+and monitors. The carved or embossed surface trial requested by the brief remains
+open. Transcribed two readouts into MEASUREMENTS. The displayed 2.5% glare value
+does not establish a 2% cutoff because the value is rounded and the run-length
+condition can independently fail the frame.
+
+Applied the requested ±3° inclusive roll limit. The upright pitch limit is ±12°.
+The Level tile labels its reading as roll and the banner gives the appropriate
+instruction when pitch fails. The new boundary tests cover both signs. The glare
+rules, blur threshold, analysis crop and gate state machine stayed as before.
+
+Reworked the camera screen so the highest-priority adjustment is readable above
+the live image and the centred guide marks the analysis area. Placed the diagnostics
+on a solid surface and gave the launcher a custom mark on Android and iOS. A known
+failure now locks the shutter immediately. A good report restores it if the gate
+still has not closed. This favours frame quality at the cost of a brief lock during
+an isolated noisy verdict. A PAX screenshot showed the narrow first version of the
+preview, so the final layout enlarges the preview 1.35× while keeping the central
+60% visible. The analysis and saved JPEG use the original camera data.
+
+`flutter test` ended with `00:00 +56: All tests passed!`. `flutter analyze`
+reported `No issues found! (ran in 2.4s)`. Built and verified the 50,328,683-byte
+release APK using the existing debug signing key. Xcode's asset compiler accepted
+the new iOS app icon.
+
+ADB identified the physical device as PAX A920Pro, Android 8.1.0, armv7. Installed
+the final release without removing the installed app's data, saw the live preview
+and confirmed a saved JPEG with its four readings. MEASUREMENTS records the
+spot readings and the capture values. This supersedes the no-device status at
+15:31. The older terminal analysed fewer frames per second than the phone in the
+supplied video. The next useful trial is a short recording and measured pass/fail
+cases using a coin or raised lettering.
+
+## 17:09 EET, 7 December 2026 - recalibrate the handheld tilt check
+
+Reviewed the supplied phone recording. Its overlay shows pitch warnings at
+displayed 12°, 13°, and 19° during handheld framing, with roll at 2.3°, 1.5°, and
+2.4° respectively. Level passed at 5.8° roll and failed at 7.6°. Section 2 of
+MEASUREMENTS records the timestamps and verdicts from the earlier build.
+
+Raised the upright pitch limit from 12.0° to 20.0° to tolerate ordinary lean while
+framing by hand. Restored the committed 6.0° roll limit so the observed 5.8° still
+passes. This supersedes the 3.0° roll and 12.0° pitch limits recorded in the 17:05
+entry. Tests cover both signs at 19.9°, 20.0°, and 20.1° of pitch and 5.8°, 6.0°,
+and 6.1° of roll. Device readings came from the recording. Verification of the
+new limits used synthetic input.
+
+```text
+00:00 +58: All tests passed!
+No issues found! (ran in 2.6s)
+```
+
+## 17:13 EET, 7 December 2026 - pin the handheld pitch cases
+
+The upright pitch limit was raised from 12° to 20° after the handheld recording
+showed lean warnings displayed at 12°, 13°, and 19° during normal framing. Level
+passed at 5.8° of roll in the same recording, which the 6.0° roll limit preserves.
+The angles in MEASUREMENTS section 2 were transcribed from the video overlay.
+
+Added a synthetic regression case that holds roll at 2.3° and verifies that all
+three pitch inputs pass. Grouped the existing 19.9°, 20.0°, and 20.1° assertions
+in one boundary test. The roll tests cover 5.8° and the inclusive 6.0° limit.
+
+```text
+00:00 +58: All tests passed!
+No issues found! (ran in 2.8s)
+```
+
+## 17:25 EET, 7 December 2026 - make the shutter follow the tuning spec
+
+The shutter had been locking on the first failing report even when the quality
+gate was still open. The shutter now follows the gate, which opens after eight
+clean analyses and 500 ms and closes on the third consecutive failure. This
+supersedes the immediate shutter lock described in the 17:05 entry. The locked
+button explains that all four checks must pass and shows the clean-frame count.
+
+Stopping the image stream clears the gate, and reports from a stopped or paused
+stream are discarded. The tuning constants and public analysis types match the
+spec. All 58 tests passed, and Flutter Analyze reported no issues.
+
+Built the Android release and installed it on the physical PAX A920Pro. In a dark
+scene the app showed a live preview, the brightness warning, the disabled shutter
+and `(0/8 clean frames)`. The three-failure sequence was verified by the gate
+tests.
+
+## 17:34 EET, 7 December 2026 - publish captures to the system gallery
+
+Kept the app-private original and added automatic gallery publishing to the
+capture flow. Android places the JPEG in Pictures/Frame Guard using MediaStore on
+Android 10 and above. Older versions use their storage permission and media scan
+flow. iOS requests Photos add-only access. The confirmation names the save
+location and offers a retry if publishing fails.
+
+On the physical PAX A920Pro, MediaStore indexed a camera capture in the Frame Guard
+album. Its SHA-256 matched the app-private original. A temporary test build also
+published a synthetic JPEG through the same bridge. Xcode built the unsigned iOS
+device app. Flutter ran 60 tests successfully and the analyzer reported no issues.

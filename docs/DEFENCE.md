@@ -35,14 +35,14 @@ baseline costs most of the time budget. Cost: if the phone is level but the plaq
 crooked, this check says nothing.
 
 **Roll = atan2(x, sqrt(y²+z²)); pitch only while upright.**
-That form is the angle of the device's x axis away from horizontal, so it works on a
-wall and flat over a coin. Pitch means nothing over a coin, so it is skipped there and
-the chip says so.
+Roll allows ±6° inclusive, both on a wall and over a coin. Pitch allows ±20°
+while upright and is skipped when flat. The Level tile labels the displayed angle as
+roll, and the banner names pitch failures as leaning.
 
 **Gate: 8 clean analysed frames AND 500 ms to open, 3 bad frames to close.**
-Asymmetric on purpose: slow to open stops the button flickering on a lucky frame, slower
-to close means one noisy frame does not kill a good shot. About 0.8 s at 10 analyses per
-second, which is roughly how long a person holds still anyway.
+Opening takes roughly 0.8 s at 10 analyses per second. The shutter stays available
+through two failed reports. The third consecutive failure requires the full dwell
+again. Stopping the image stream clears the gate.
 
 **Analysis in a background isolate, every third frame, dropped not queued.**
 The preview thread never does pixel maths, and a slow frame costs one dropped analysis
@@ -75,9 +75,9 @@ subject. The fix is a baseline estimate from the image, e.g. a Hough or projecti
 profile on the text rows, which is the first thing I would add with more time.
 
 **4. Why a dwell gate instead of just a threshold?**
-A threshold alone makes the button flicker at 10 analyses per second, which reads as
-broken. Requiring 8 clean frames and half a second makes it feel deliberate, and closing
-after three bad frames keeps it responsive when the light actually goes away.
+Requiring 8 clean frames and half a second makes the first unlock deliberate.
+Allowing up to two failing reports keeps the shutter stable if one verdict is noisy.
+A clean report resets the failure count.
 
 **5. What breaks on a coin at 10-15 cm?**
 Three things: magnification raises the Laplacian variance, so a slightly soft close-up

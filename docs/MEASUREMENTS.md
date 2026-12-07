@@ -1,11 +1,11 @@
 # Measurements
 
-Two sections, kept apart on purpose: what was measured here (synthetic frames, desktop
-CPU, Dart VM) and what only the phone can tell us. Nothing in the second section is
-guessed; every cell is empty until it is filled on the device.
+The first section covers synthetic frames and desktop builds. The second records
+observations from phone runs and tracks the remaining tests on real surfaces.
 
-Device the app targets: Samsung S25 Ultra. Surfaces: engraved plaque / raised lettering,
-and a coin held at 10-15 cm.
+Target surfaces include engraved plaques, raised lettering, and a coin held at
+10–15 cm. The supplied brief accepts any physical phone. The connected test device
+was a PAX A920Pro running Android 8.1.0 (API 27, `armeabi-v7a`).
 
 ---
 
@@ -88,8 +88,8 @@ passes and 59 px fails).
 
 ### Tests
 
-`flutter test`: 55 tests, 55 passed (`00:01 +55: All tests passed!`).
-`flutter analyze`: no issues.
+The current suite passes all 60 tests and `flutter analyze` reports no issues.
+The original Linux run passed its 55 tests (`00:01 +55: All tests passed!`).
 
 ### Android build
 
@@ -136,11 +136,92 @@ The release build has its own section above, and it did not get built here. One 
 machine without CMake stops with `[CXX1416] Could not find Ninja on PATH or in SDK CMake
 bin folders`. Install CMake from SDK Manager and it builds.
 
+### Local macOS build verification (7 December 2026)
+
+Toolchain runs on an arm64 Mac with 16 GiB of RAM, Flutter 3.47.2, Dart 3.13.2,
+JDK 17, and Xcode 27.2. The successful Android release build supersedes the earlier
+Linux release result above. This build session ran the earlier 55-test suite.
+
+```text
+00:05 +55: All tests passed!
+No issues found! (ran in 51.1s)
+Running Gradle task 'assembleRelease'...                          670.5s
+✓ Built build/app/outputs/flutter-apk/app-release.apk (50.2MB)
+✓ Built build/ios/iphonesimulator/Runner.app
+✓ Built build/ios/iphoneos/Runner.app (16.6MB)
+```
+
+`flutter build apk --release` produced a 50,200,407-byte APK with `arm64-v8a`,
+`armeabi-v7a`, and `x86_64`. R8 9.1.31 generated the release mapping without custom keep
+rules. `apksigner verify` verified the APK's Android Debug certificate. The iOS device
+app was built with `--no-codesign`. The debug app launched on the iPhone 17 Pro Max
+simulator and displayed `No camera on this device.`
+
 ---
 
-## 2. Needs the physical device (S25 Ultra)
+## 2. Physical-device observations
 
-Every row here is unverified. The app has not run on a phone.
+### Supplied 29.7-second recording, earlier Android build
+
+The subject is a desk with a keyboard and screens. The phone model cannot be
+identified from the recording alone. It shows the shutter locking for glare, unlocking
+when the scene clears, and a saved JPEG. Two observations transcribed from the overlay:
+
+| video position | preview callbacks/s | analyses/s | analysis ms | cumulative drops | glare reading and verdict |
+|---|---:|---:|---:|---:|---|
+| 00:16.0 | 30 | 9.9 | 18.9 | 0 | 2.5%, failed |
+| 00:25.5 | 30 | 9.7 | 5.3 | 0 | 0.9%, passed |
+
+The displayed glare percentage is rounded. A frame also fails if a clipped run is
+too long, so these observations cannot locate the percentage cutoff. The current
+glare check still uses a 2.5% clipping limit and an 18% run-length limit. The 60 fps
+video file reports the recorder's frame rate. The table uses the application's overlay.
+
+#### Tilt readings from the same recording
+
+These readings were transcribed from the earlier Android build's overlay in the
+supplied recording.
+
+| Approx. video position | Displayed pitch warning | Displayed roll | Level verdict |
+|---|---:|---:|---|
+| 00:00.1 | 19° | 2.4° | Failed on pitch |
+| 00:01.3 | 13° | 1.5° | Failed on pitch |
+| 00:01.8 | 12° | 2.3° | Failed on pitch |
+| 00:11.8 | — | 5.8° | Passed Level |
+| 00:29.3 | — | 7.6° | Failed on roll |
+
+The earlier build rounded its pitch warning to whole degrees. A displayed 12°
+can reflect a reading slightly above the old inclusive 12.0° limit. Glare was
+still blocking capture when Level passed at 5.8°. Synthetic tests pin the new
+upright pitch limit at 20.0° inclusive and check 12°, 13°, and 19° of pitch with
+roll held at 2.3° for each case.
+
+### PAX A920Pro smoke test, 7 December 2026
+
+Installed and launched the updated release APK through ADB on Android 8.1.0.
+The camera showed live image data and current readings. During the UI pass, glare
+from an object near the desk read 7.4%, the banner asked for an adjustment, and the
+shutter was locked. The final release saved a JPEG of a monitor and displayed the
+photo with the following capture values: brightness 147, sharpness 4311, glare 0.0%,
+roll 0.0°.
+
+| observed scene and build | preview callbacks/s | analyses/s | analysis ms | cumulative drops |
+|---|---:|---:|---:|---:|
+| reflective desk scene, UI pass | 10 | 3.7 | 61.1 | 44 |
+| monitor, final release while saving | 22 | 6.7 | 66.4 | 37 |
+
+These are spot readings. The callbacks measure the image stream and the drops count
+callbacks skipped by back-pressure. The test did not measure rendered display
+frame rate, a repeatable unlock time, or false-alarm rates.
+
+### Gallery save on the PAX A920Pro, 7 December 2026
+
+The Android 8.1 device indexed a camera capture as an `image/jpeg` in the
+**Frame Guard** album under `Pictures/Frame Guard`. MediaStore reported a
+720 × 1280 image and 408,116 bytes. The app's original JPEG and the Gallery
+copy had identical SHA-256 hashes.
+
+### Structured surface tests still to run
 
 ### Frame rates
 
@@ -182,9 +263,9 @@ section 5b calls this out).
 
 ### Open questions for the device
 
-1. Does `takePicture` succeed while the image stream is running? The code tries, and on
-   a `CameraException` pauses the stream, captures, and resumes. Which path the S25
-   Ultra takes is unknown until it runs.
+1. Which `takePicture` path was used? The code tries while streaming, and on a
+   `CameraException` pauses the stream, captures, and resumes. A saved-file dialog
+   proves capture succeeded and does not identify the path.
 2. Does autofocus lock at 10-15 cm on the main lens, or does the preview never sharpen
    because the coin is inside the minimum focus distance? If so: ultra-wide, or 15-20 cm.
 3. Does the portrait lock hold through the demo, and does the preview stay upright?

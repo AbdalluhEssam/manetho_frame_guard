@@ -110,6 +110,14 @@ Purpose: without the manifest permission the app crashes on the first frame. Kep
 
 Purpose: the documents this file sits in. Kept.
 
+### 9. Follow-up after the phone recording
+
+> الـLevel: خليه ±3 درجات. 1.5 ضيق على إيد بتمسك موبايل، و3 لسه كفاية إن الصورة تبقى مستقيمة.\
+> \
+> الـGlare: سيبه زي ما هو. 0.9% عدّى و2.5% رفض، يعني العتبة حوالي 2%، ودي مش ضيقة أوي — الانعكاس بيفسد الصورة فعلاً.\
+> \
+> بقول للـagent يظبط الـLevel على 3 ويحدّث التستات والوثائق.
+
 ---
 
 ## What was thrown away

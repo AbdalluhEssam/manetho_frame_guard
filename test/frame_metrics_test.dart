@@ -226,14 +226,52 @@ void main() {
       final result = const TiltCheck()
           .evaluate(sample(solid(w, h, 128), roll: 9, pitch: 0, upright: true));
       expect(result.passed, isFalse);
-      expect(result.message, contains('9 deg'));
+      expect(result.message, contains('9.0 deg'));
       expect(result.value, closeTo(9, 0.001));
     });
 
-    test('roll inside the limit passes', () {
-      final result = const TiltCheck()
-          .evaluate(sample(solid(w, h, 128), roll: 3, pitch: 0, upright: true));
-      expect(result.passed, isTrue);
+    test('roll passes at ±5.8 and at the ±6 degree boundary', () {
+      final gray = solid(w, h, 128);
+      for (final roll in [-6.0, -5.8, 5.8, 6.0]) {
+        final result = const TiltCheck().evaluate(sample(gray, roll: roll));
+        expect(result.passed, isTrue, reason: 'roll $roll');
+      }
+    });
+
+    test('roll just outside ±6 degrees fails even when the phone is flat', () {
+      final gray = solid(w, h, 128);
+      for (final roll in [-6.1, 6.1]) {
+        final result = const TiltCheck().evaluate(sample(gray, roll: roll));
+        expect(result.passed, isFalse, reason: 'roll $roll');
+        expect(result.message, contains('6.1 deg'));
+      }
+    });
+
+    test('upright pitch passes at ±19.9 and ±20.0 and fails at ±20.1', () {
+      final gray = solid(w, h, 128);
+      for (final pitch in [-20.0, -19.9, 19.9, 20.0]) {
+        final result = const TiltCheck().evaluate(
+          sample(gray, roll: 0, pitch: pitch, upright: true),
+        );
+        expect(result.passed, isTrue, reason: 'pitch $pitch');
+      }
+      for (final pitch in [-20.1, 20.1]) {
+        final result = const TiltCheck().evaluate(
+          sample(gray, roll: 0, pitch: pitch, upright: true),
+        );
+        expect(result.passed, isFalse, reason: 'pitch $pitch');
+        expect(result.message, contains('Leaning 20.1 deg'));
+      }
+    });
+
+    test('handheld pitch at 12, 13 and 19 degrees passes with 2.3 roll', () {
+      final gray = solid(w, h, 128);
+      for (final pitch in [12.0, 13.0, 19.0]) {
+        final result = const TiltCheck().evaluate(
+          sample(gray, roll: 2.3, pitch: pitch, upright: true),
+        );
+        expect(result.passed, isTrue, reason: 'pitch $pitch at 2.3 roll');
+      }
     });
 
     test('pitch is enforced upright and ignored when the phone is flat', () {

@@ -55,10 +55,10 @@ class FrameStreamStats {
   );
 
   String get debugLine =>
-      'preview ${previewFps.toStringAsFixed(0)} fps | '
-      'analysis ${analysisFps.toStringAsFixed(1)} fps | '
+      'Preview ${previewFps.toStringAsFixed(0)} fps | '
+      'Analysis ${analysisFps.toStringAsFixed(1)} fps\n'
       '${(lastAnalysisMicros / 1000).toStringAsFixed(1)} ms/frame | '
-      'dropped $droppedFrames';
+      'Dropped $droppedFrames';
 }
 
 /// One analysed frame plus the counters at that moment.
@@ -106,6 +106,7 @@ class FrameStream {
 
   bool _busy = false;
   bool _running = false;
+  int _streamGeneration = 0;
   int _previewFrames = 0;
   int _analysedFrames = 0;
   int _droppedFrames = 0;
@@ -146,6 +147,7 @@ class FrameStream {
   Future<void> pause() async {
     if (!_running) return;
     _running = false;
+    _streamGeneration++;
     if (controller.value.isStreamingImages) {
       await controller.stopImageStream();
     }
@@ -164,6 +166,7 @@ class FrameStream {
 
   Future<void> stop() async {
     _running = false;
+    _streamGeneration++;
     await _accelerometerSubscription?.cancel();
     _accelerometerSubscription = null;
     if (controller.value.isStreamingImages) {
@@ -197,6 +200,7 @@ class FrameStream {
 
     _busy = true;
     final at = DateTime.now();
+    final generation = _streamGeneration;
     analyzeFrameInBackground(
       YPlaneFrame(
         yPlane: plane.bytes,
@@ -208,6 +212,8 @@ class FrameStream {
         isUpright: _isUpright,
       ),
     ).timeout(kAnalysisTimeout).then((report) {
+      // A pause or stop invalidates work started by the previous stream.
+      if (!_running || generation != _streamGeneration) return;
       _analysedFrames++;
       _windowAnalysedFrames++;
       _lastAnalysisMicros = report.elapsedMicros;

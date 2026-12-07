@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'camera/camera_screen.dart';
+import 'ui/camera_palette.dart';
 
 void main() {
   runApp(const FrameGuardApp());
@@ -17,10 +18,18 @@ class FrameGuardApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF3E7BFA),
-          brightness: Brightness.dark,
-        ),
+        scaffoldBackgroundColor: CameraPalette.background,
+        colorScheme:
+            ColorScheme.fromSeed(
+              seedColor: CameraPalette.ready,
+              brightness: Brightness.dark,
+            ).copyWith(
+              primary: CameraPalette.ready,
+              onPrimary: CameraPalette.background,
+              surface: CameraPalette.panel,
+              onSurface: CameraPalette.text,
+              onSurfaceVariant: CameraPalette.muted,
+            ),
       ),
       home: const CameraScreen(),
     );
