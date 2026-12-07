@@ -227,3 +227,24 @@ agent writing the code and running the tests and benchmarks. The split of work:
   the roll/pitch split, keeping 90 after the sweep, portrait lock.
 - **Not done by the agent, because it cannot be**: anything on a physical phone. No
   device test, no device fps, no real-surface thresholds, no screen recording.
+
+## 13:41 - Android build verified (supersedes the note at 13:09)
+
+Tried: build a debug APK in this environment, which the 13:09 entry said could not be
+done. The first attempts failed for environment reasons, not code reasons: no Android SDK
+at all, then `[CXX1416] Could not find Ninja on PATH or in SDK CMake bin folders` from the
+`:jni` module.
+Expected: either a compile error in my code or a clean build.
+Happened: after installing JDK 17, the Android SDK (platforms 36 and 35, build-tools
+36.0.0, NDK r28c) and CMake 3.22.1, which ships ninja, the build succeeded:
+`build/app/outputs/flutter-apk/app-debug.apk`, 83,755,661 bytes, arm64-v8a only, 61.5 s.
+The package contains `classes.dex` and `lib/arm64-v8a/libflutter.so`, so the Dart code,
+plugin registration and manifest all went through the Android toolchain.
+Next: the `:jni` module comes from `path_provider_android` 2.3.1 (`jni` and `jni_flutter`
+build native code with CMake). On a machine without CMake the build stops with CXX1416 and
+the fix is SDK Manager -> CMake. That is now in MEASUREMENTS.md, and it is worth saying
+before anyone builds this.
+
+What this does not change: nothing has run on a phone. The device table in
+MEASUREMENTS.md is still empty, and a debug arm64 build is not a release build.
+

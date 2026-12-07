@@ -83,6 +83,21 @@ across / 43 px down).
 `flutter test`: 42 tests, 42 passed (`00:01 +42: All tests passed!`).
 `flutter analyze`: no issues.
 
+### Android build
+
+`flutter build apk --debug --target-platform android-arm64`: **succeeded**, 61.5 s, once
+JDK 17 and the Android SDK were installed in this environment.
+`build/app/outputs/flutter-apk/app-debug.apk`, 83,755,661 bytes, arm64-v8a only. The
+package contains `classes.dex` and `lib/arm64-v8a/libflutter.so`, so the Dart code, the
+plugin registrations and the manifest all went through the Android toolchain, not only
+the Dart analyzer.
+
+Not covered by this: a release build (R8/minification), other ABIs, and anything at
+runtime on a phone. One environment requirement it exposed: the `:jni` module (from
+`path_provider_android`, via `jni` and `jni_flutter`) builds native code with CMake, so a
+machine without CMake stops with `[CXX1416] Could not find Ninja on PATH or in SDK CMake
+bin folders`. Install CMake from SDK Manager and it builds.
+
 ---
 
 ## 2. Needs the physical device (S25 Ultra)
