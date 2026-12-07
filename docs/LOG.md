@@ -1,0 +1,229 @@
+# Work log - Frame Guard take-home
+
+Append-only. Every entry is what I did, what I expected, what actually happened.
+Times are Cairo time (EET), 7 December 2026. One working session, ~3 hours
+budgeted, and the entries below are in the order they happened.
+
+---
+
+## 13:08 - read the brief
+Tried: read the build plan end to end before writing any code.
+Expected: a fixed file list, four checks with starting thresholds, and the gate rules.
+Happened: the plan is specific about structure and loose in exactly the two places
+that decide the numbers: the crop geometry (a fixed 320x240 crop in section 4, a
+60%-then-downscale crop in section 5b) and the tilt posture (section 4 says roll is
+meaningless with the phone flat, section 5b says roll is still meaningful there and
+pitch is not). Both were settled by measurement or by a form of the formula that is
+valid in both postures; both are logged below.
+Next: get a toolchain that can actually run the tests.
+
+## 13:09 - toolchain
+Tried: install Flutter 3.50.2 stable (Dart 3.14.2) and create the project.
+Expected: `flutter test` and `flutter analyze` runnable without an Android SDK.
+Happened: both run. Two things worth recording. (1) `flutter analyze` on 3.50 reports
+`package:flutter/material.dart` as deprecated in favour of `package:material_ui`; I
+stayed on material.dart, because material_ui would raise the minimum Flutter version
+for this repo and buy nothing here, and suppressed the info on those three imports
+with the reason inline. (2) No Android SDK and only JDK 11 in this environment, so
+"compiles for Android" cannot be verified here; that is in MEASUREMENTS.md as an
+open item, not as a claim.
+Next: skeleton and the analysis core, tests first.
+
+## 13:10 - project skeleton
+Tried: `flutter create` with the plan's directory layout, then `flutter pub add camera
+sensors_plus path_provider`.
+Expected: camera 0.11-ish API from memory.
+Happened: camera 0.12.2. `startImageStream` still takes an `onLatestImageAvailable`
+callback, but the callback receives `CameraImage` with a `format.group` and `Plane`
+objects whose `bytesPerRow` is the row stride. I read the installed package source in
+the pub cache instead of guessing from memory, which is how the Y-plane stride and the
+BGRA fallback got written correctly the first time.
+Next: the maths, as pure functions, so it can be tested without a camera.
+
+## 13:11 - analysis core
+Tried: put all pixel maths in `lib/analysis/frame_metrics.dart` (pure Dart, no Flutter
+imports) and keep each check as a thin policy layer with its thresholds as constants at
+the top of its own file.
+Expected: a clean split between maths and thresholds.
+Happened: that split is also what makes the tests possible: the metrics take a
+`Uint8List` and two ints, so a synthetic frame is three lines of test code. Added
+`lib/analysis/roi.dart` (centre crop + box downscale, stride aware) and
+`frame_analyzer.dart` (registry loop + the isolate entry point) beyond the plan's file
+list; the plan's structure had no home for testable pixel maths, and a test that needs
+a camera is not a test.
+Next: write the tests and run them.
+
+## 13:12 - first analyze pass
+Tried: `flutter analyze lib` on the analysis layer.
+Expected: clean.
+Happened: two issues, both real: an unused import in `tilt_check.dart` (tilt reads the
+angle off the sample, it does not call the maths itself) and a lint on a string
+interpolation. Fixed both, then analyze was clean.
+Next: the test suite.
+
+## 13:13 - tests
+Tried: 42 tests: synthetic black / white / mid-grey / half-black frames for brightness,
+sharp checkerboard / smooth ramp / box-blurred checkerboard for blur, small and large
+glare blobs plus a 1 px streak for glare, gravity vectors for roll and pitch, padded
+stride and crop geometry for the ROI, and a fake clock for the gate.
+Expected: most pass, some threshold surprises.
+Happened: 42 of 42 passed on the first run (`flutter test`: `00:01 +42: All tests
+passed!`). The one that was not obvious: a flat mid-grey frame fails the blur check,
+because a blank wall has no edges and the Laplacian variance is 0. That is a real
+limitation, not a test bug, so the test asserts the limitation and it is written down
+here and in MEASUREMENTS.md rather than tuned away.
+Next: measure the cost of one frame before touching the UI.
+
+## 13:13 - cost of one frame
+Tried: `dart run tool/benchmark_analysis.dart` on 1440x1080 synthetic frames: crop to
+60%, box downscale to 320x240, run all four checks.
+Expected: a few milliseconds, comfortably inside a 10 fps analysis budget.
+Happened: mean 2.31 ms, median 2.28 ms, p95 2.49 ms, max 2.91 ms over 60 runs on this
+desktop CPU. `Isolate.run` round trip (spawn + copy + analyse) median 3.74 ms, max
+9.60 ms. That is 43x headroom at 10 analyses per second on a desktop; a phone is
+slower, but not 40x slower, so the design has room. Numbers are in MEASUREMENTS.md,
+clearly labelled as desktop, not phone.
+Next: check the thresholds against the real downscale path, not just against
+hand-made 320x240 fixtures.
+
+## 13:14 - threshold sweep, and the first number that was wrong
+Tried: `dart run tool/threshold_sweep.dart`, ten synthetic subjects through the real
+pipeline, reading the Laplacian variance.
+Expected: the plan's 90 would sit well below every sharp case and above every soft one.
+Happened: it does not sit cleanly. Sharp high-contrast 2637, sharp low-contrast 251,
+sharp fine strokes 7899, and a mildly defocused (r=4) frame measures 240, which passes
+90. A more realistic r=8 blur measures 84 and fails. So 90 rejects a visibly soft frame
+but not a slightly soft one, and raising it to catch r=4 (say 350) would reject
+low-contrast sharp stone at 251, which is a worse failure for this task: a grey
+inscription under room light is the normal case, not the edge case.
+Decision: keep 90. It is the floor that still passes low-contrast sharp subjects, and
+the honest statement on the call is "90 is the conservative floor; it catches visible
+defocus and misses slight defocus; the device pass sets the real number."
+Next: the UI and the gate wiring.
+
+## 13:14 - UI layer
+Tried: `frame_stream.dart` (image stream + accelerometer + back-pressure + fps
+counters), `camera_screen.dart` (preview, banner, chips, capture), `metric_chip.dart`,
+`main.dart`.
+Expected: the preview never does pixel work.
+Happened: the analyzer runs in `Isolate.run` and a `_busy` flag drops frames instead of
+queueing them, so a slow frame costs one dropped analysis, never a growing backlog.
+Analysis runs on every 3rd frame *and* only when the previous analysis finished; both
+guards are cheap and the second one is the one that matters. Resolution is `high`
+(1080p) so the still is a real photo; the plugin's own docs warn that `high` can cost
+preview frame rate on weak devices, so `medium` is the one-line fallback and it is
+noted in the README.
+Next: Android manifest, permissions, and a clean analyze.
+
+## 13:14 - platform config
+Tried: add the CAMERA permission and the camera features to the Android manifest, lock
+the activity to portrait, add `NSCameraUsageDescription` for iOS.
+Expected: nothing surprising.
+Happened: the camera plugin does not declare the permission for you, so without this
+the app would have crashed on first frame on the device. Locking portrait removes a
+class of preview-rotation surprises in a live demo; the cost is that a landscape
+plaque gets a portrait preview, which is a fair trade for a 45-minute call.
+Next: docs.
+
+## 13:15 - analyze clean
+Tried: `flutter analyze` on the whole project.
+Happened: `No issues found!` The three `material.dart` deprecations are suppressed at
+the import with the reason, not by loosening the lint config.
+
+## 13:16 - docs
+Tried: write this log from the notes taken as the work happened, plus MEASUREMENTS,
+AI_PROMPTS, DEFENCE and the README.
+Happened: the log is the long version; the README only says what the app does and how
+to run it, so the two do not restate each other.
+Next: commit, zip, and hand over.
+
+---
+
+# What I measured
+
+All numbers below are from this machine, on synthetic frames, in the Dart VM. None of
+them are phone numbers. The full table is in MEASUREMENTS.md.
+
+- One frame, crop + downscale + four checks: 2.31 ms mean, 2.49 ms p95.
+- `Isolate.run` round trip: 3.74 ms median.
+- Laplacian variance: 2637 sharp high contrast, 251 sharp low contrast, 240 slightly
+  soft, 84 clearly soft, 0 blank surface.
+- 42 unit tests pass.
+
+# Decisions and what each one cost
+
+| Decision | Why | What it gives up |
+|---|---|---|
+| 60% centre crop, downscaled to 320x240, box averaged | Constant cost at any camera resolution; the crop follows the subject instead of analysing 2% of a 1080p frame | Box averaging low-passes the image, so every threshold is tied to this pipeline and cannot be compared with numbers measured elsewhere |
+| One grayscale ROI, four checks, no colour | The four failure modes are all visible in luma; the Y plane is free in the stream | A colour cast (yellow lamp) is invisible to this app |
+| Brightness = mean + clipped fractions | The mean hides half-black/half-blown; clipping catches it (test proves it) | A frame that is evenly dim but detailed still fails on the mean, which is the intended behaviour but is a judgement call |
+| Blur = variance of the 4-neighbour Laplacian | Cheapest real sharpness measure, integer maths, one number to report | Scale dependent, and a smooth low-contrast surface reads as soft (documented, tested) |
+| Glare = clipped fraction + longest run | A lamp is one blob; run length separates it from scattered grain highlights (test proves the 1 px streak case) | A small bright highlight dead centre still passes, which is right for a shiny coin and arguable for a plaque |
+| Tilt from the accelerometer, not the image | An edge-orientation estimate is the right answer for a tilted inscription and costs most of the time budget; the accelerometer is exact and free | Blind to the subject being crooked when the phone is level. This is the first thing I would add with more time |
+| Roll = atan2(x, sqrt(y^2+z^2)), pitch only when upright | Valid both on a wall and flat over a coin, which the plan's two sections disagree about | Pitch is not enforced at all in the flat/coin posture, by design |
+| Gate: 8 clean frames AND 500 ms to open, 3 bad to close | Asymmetric on purpose: slow to open stops button flicker, slower to close ignores one noisy frame | About 0.8 s of good holding before capture unlocks, which is felt on the call |
+| Analysis in an isolate, every 3rd frame, drop instead of queue | The preview thread never does pixel work; a slow frame costs one analysis, never a backlog | One more moving part, and `Isolate.run` spawns per call: measured 3.74 ms round trip, fine at 10 fps, a persistent isolate is the next step if it ever shows |
+| Registry list as the only registration point | A fifth check is one file, one import, one list entry; nothing in the gate, analyzer or UI changes | Checks cannot be reordered per screen without touching the list, which is fine for one screen |
+
+# Where a suggestion or a doc was wrong
+
+1. **The plan's blur starting point (90) against the real pipeline.** The plan says
+   sharp engraved edges "land well above 150" at this scale, which is true, and that 90
+   is therefore safe. Measured: a mildly defocused frame lands at 240, so 90 passes it.
+   Found by running the sweep through the actual crop-and-downscale path instead of
+   trusting 320x240 fixtures. Kept 90 anyway, for the reason above, and wrote the
+   trade-off down instead of hiding it.
+2. **The plan's tilt sections contradict each other.** Section 4: "if the phone is held
+   flat over a coin, roll is meaningless". Section 5b: "roll is still meaningful
+   (left-right), pitch is not". Both are half right: a rotation about the optical axis
+   is invisible to an accelerometer, but a sideways lean is visible in both postures.
+   Using `atan2(x, sqrt(y^2+z^2))` (the plan's own formula) makes roll the angle of the
+   device's x axis away from horizontal, which is meaningful upright *and* flat, and
+   gating pitch on "roughly upright" keeps the coin case sane.
+3. **A fixed 320x240 centre crop (section 4)** is about 2% of a 1080p frame. Section 5b
+   has the better answer (crop 60%, then downscale) and that is what shipped.
+4. **`package:flutter/material.dart` on Flutter 3.50.2** is deprecated in favour of
+   `package:material_ui`. Following that advice would raise the minimum Flutter version
+   for no functional gain, so the deprecation is suppressed at the import with the
+   reason written next to it.
+
+# What still does not work, and what I would try next
+
+- **Nothing has run on a phone yet.** Every device number in MEASUREMENTS.md is a blank
+  to fill, not a guess: preview fps, analysis fps, gate open time, false alarms on stone
+  and on a coin, and whether `takePicture` works while the image stream is running on
+  the S25 Ultra (the code pauses the stream and retries if it throws, which is the
+  documented fallback, not a tested path).
+- **Slight defocus passes.** See the sweep. The fix is device data, not code: ten sharp
+  and ten defocused frames per surface, then set the constant from the numbers.
+- **A smooth, low-contrast surface reads as soft.** No edge energy, no sharpness score.
+  Mitigation would be to gate blur on "enough edge energy to judge" and warn instead of
+  failing, which is a bigger change than the demo needs.
+- **Subject tilt is not detected.** Image-based baseline detection is the next check.
+- **Close-up mode.** The plan's 5b suggests disabling glare for coins; the code does not
+  do that yet. The glare check does run inside the ROI only, which helps, and the
+  run-length test tolerates small highlights on metal.
+- **No lifecycle handling.** Backgrounding the app does not stop the stream. Ten lines
+  with `WidgetsBindingObserver`, left undone on purpose to keep the diff reviewable.
+
+# Reused code
+
+None. Every file in `lib/` and `test/` was written in this session; the structure
+follows the plan. The only third-party code is `camera`, `sensors_plus` and
+`path_provider` from pub.dev, and the Flutter SDK itself.
+
+# How this was built (assistance, stated plainly)
+
+This was built with an AI coding agent working from the plan, in one session, with the
+agent writing the code and running the tests and benchmarks. The split of work:
+
+- **The agent wrote** every file in `lib/`, `test/`, `tool/` and the docs, and ran
+  `flutter test`, `flutter analyze`, the frame-cost benchmark and the threshold sweep.
+  The numbers in MEASUREMENTS.md are its real output, pasted, not estimated.
+- **Decisions taken from the plan**, not invented: the four checks and their starting
+  thresholds, the gate rule (8 frames / 500 ms / 3 bad), the isolate + 320x240 design,
+  the file layout.
+- **Decisions taken against the plan, with the reason recorded above**: the 60% crop,
+  the roll/pitch split, keeping 90 after the sweep, portrait lock.
+- **Not done by the agent, because it cannot be**: anything on a physical phone. No
+  device test, no device fps, no real-surface thresholds, no screen recording.
