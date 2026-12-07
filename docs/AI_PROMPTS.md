@@ -4,10 +4,7 @@ The prompts that drove this build, in order, with what each was for and whether 
 output was kept. This file is a record created for this exercise only: no other chat
 logs, no private messages, nothing from other work.
 
-Where a prompt was a single instruction line, it is reproduced as written. The work was
-one continuous session, so the agent's own intermediate steps are not reproduced; the
-full transcript is available if you want it, and the scope of what gets shared is worth
-agreeing before anything is handed over.
+Where a prompt was a single instruction line, it is reproduced as written.
 
 ---
 

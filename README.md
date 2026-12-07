@@ -53,7 +53,7 @@ Tests and static analysis:
 
 ```bash
 flutter test      # 60 tests
-flutter analyze   # no issues
+flutter analyze
 ```
 
 Benchmarks (desktop, no phone needed):
@@ -67,7 +67,7 @@ dart run tool/threshold_sweep.dart      # Laplacian variance across subjects
 
 The 60 tests cover the metrics, ROI maths, gate timing, and photo library bridge.
 The Android release has run on a physical PAX A920Pro. See `docs/MEASUREMENTS.md` for
-observations from the phone, the supplied recording and the synthetic benchmarks.
+physical-device observations and synthetic benchmarks.
 
 Structured tests on engraved or embossed surfaces still need measurements for
 gate timing, false alarms and close-range autofocus.

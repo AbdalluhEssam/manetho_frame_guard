@@ -364,7 +364,7 @@ quality measurements are still pending. The interface review highlighted overlap
 ready and failing feedback during the gate's close delay. Design changes are pending
 the device-validation step in the brief.
 
-## 17:05 EET, 7 December 2026 - phone recording, Level and release test
+## 17:05 EET, 7 December 2026 - phone recording, Level and release test (superseded at 17:09)
 
 Reviewed the original hiring brief and the supplied 29.7 s recording. The recording
 shows glare feedback, a locked shutter, an unlock and a saved JPEG. It shows a desk
@@ -464,3 +464,34 @@ On the physical PAX A920Pro, MediaStore indexed a camera capture in the Frame Gu
 album. Its SHA-256 matched the app-private original. A temporary test build also
 published a synthetic JPEG through the same bridge. Xcode built the unsigned iOS
 device app. Flutter ran 60 tests successfully and the analyzer reported no issues.
+
+## Entry provenance
+
+The labels below identify the work and evidence for each dated entry. The supplied
+phone recording and the connected-device checks over ADB are identified separately.
+The undated summaries describe the original Linux build. The 17:05, 17:25, and
+17:34 entries record the later physical-device checks.
+
+| Entry | Provenance |
+|---|---|
+| 13:08 · Read the brief | AI-assisted build prep. The agent reviewed the plan. |
+| 13:09 · Toolchain | AI-assisted build. SDK setup and tool checks. |
+| 13:10 · Project skeleton | AI-assisted build. Project setup and dependency review. |
+| 13:11 · Analysis core | AI-assisted build. Implementation of metrics and ROI. |
+| 13:12 · First analyze pass | AI-assisted build. Static analysis and lint fixes. |
+| 13:13 · Tests | AI-assisted build. Unit tests with synthetic frames. |
+| 13:13 · Cost of one frame | AI-assisted build. Desktop benchmark with synthetic frames. |
+| 13:14 · Threshold sweep | AI-assisted build. Synthetic blur calibration. |
+| 13:14 · UI layer | AI-assisted build. Camera and interface implementation. |
+| 13:14 · Platform config | AI-assisted build. Android and iOS configuration. |
+| 13:15 · Analyze clean | AI-assisted build. Static analysis. |
+| 13:16 · Docs | AI-assisted build. Initial documentation. |
+| 13:41 · Android build verified | AI-assisted build. Local debug APK build. |
+| 13:50 · Self-review pass | AI-assisted build. Code review, synthetic tests and desktop benchmarks. |
+| 14:35 · Lifecycle and release attempt | AI-assisted build. Lifecycle changes, tests and local Android build attempts. |
+| 15:31 · Local Flutter and platform builds | AI-assisted follow-up. Local builds and an iOS Simulator launch. |
+| 17:05 · Phone recording, Level and release test | Phone evidence from Abdalluh's supplied recording. The agent reviewed it, applied tuning and UI changes, and checked the physical PAX A920Pro over ADB. |
+| 17:09 · Handheld tilt recalibration | AI-assisted follow-up implementing Abdalluh's tuning request. Evidence came from the supplied phone recording. The changed limits were tested with synthetic input. |
+| 17:13 · Handheld pitch cases | AI-assisted follow-up. Synthetic regression tests based on angles transcribed from the supplied recording. |
+| 17:25 · Shutter follows the tuning spec | AI-assisted follow-up implementing Abdalluh's spec. The agent checked the locked state on the physical PAX A920Pro over ADB. |
+| 17:34 · System gallery save | AI-assisted follow-up. The agent verified indexing and the JPEG checksum on the physical PAX A920Pro over ADB. |

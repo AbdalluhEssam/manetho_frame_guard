@@ -88,7 +88,7 @@ passes and 59 px fails).
 
 ### Tests
 
-The current suite passes all 60 tests and `flutter analyze` reports no issues.
+The current suite contains 60 tests.
 The original Linux run passed its 55 tests (`00:01 +55: All tests passed!`).
 
 ### Android build
@@ -100,7 +100,7 @@ package contains `classes.dex` and `lib/arm64-v8a/libflutter.so`, so the Dart co
 plugin registrations and the manifest all went through the Android toolchain, not only
 the Dart analyzer.
 
-### Release build: attempted, did not fit this machine
+### Release build on the Linux box (superseded below)
 
 `flutter build apk --release --target-platform android-arm64` was attempted five times and
 did not produce an artefact here. The failure is the machine, not the code:
