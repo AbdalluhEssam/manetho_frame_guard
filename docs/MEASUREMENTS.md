@@ -227,9 +227,9 @@ copy had identical SHA-256 hashes.
 
 | what | how | value |
 |---|---|---|
-| preview fps, good light | on-screen debug line, 10 s steady | - |
-| analysis fps, good light | same line | - |
-| dropped frames over 30 s | same line | - |
+| preview fps, good light | on-screen debug line, 10 s steady | 29-30 (read off `docs/demo_coin_13s.mp4` and `docs/demo_32s.mp4`) |
+| analysis fps, good light | same line | 9.7-10.0 (read off the same two recordings) |
+| dropped frames over 30 s | same line | 0 (both recordings; 5.2-10.9 ms per analysed frame) |
 | preview fps at `ResolutionPreset.medium` | one-line change, same line | - |
 
 Target from the plan: preview 30 fps, analysis 10-15 fps, no dropped preview frames.
@@ -252,7 +252,7 @@ Target from the plan: preview 30 fps, analysis 10-15 fps, no dropped preview fra
 | engraved plaque, arm's length, room light | - | - | - | - |
 | same, with a desk lamp angled at it | - | - | - | - |
 | same, moving the phone | - | - | - | - |
-| coin at 10-15 cm, room light | - | - | - | - |
+| coin at 10-15 cm, room light | 124-140 | 536 on the frame that unlocked, 2885 at capture; soft frames 19-24 | 0.0-0.3 | read off `docs/demo_coin_13s.mp4` |
 | coin at 10-15 cm, lamp on it | - | - | - | - |
 | raised lettering on a book cover | - | - | - | - |
 
@@ -268,6 +268,8 @@ section 5b calls this out).
    proves capture succeeded and does not identify the path.
 2. Does autofocus lock at 10-15 cm on the main lens, or does the preview never sharpen
    because the coin is inside the minimum focus distance? If so: ultra-wide, or 15-20 cm.
+   The coin recording shows focus reaching 536 and then 2885 on a coin at that distance on
+   that device, which answers it in practice but is not a measured autofocus test.
 3. Does the portrait lock hold through the demo, and does the preview stay upright?
 4. Does the camera stream run at 1080p without the preview stuttering (the plugin's own
    docs warn about `high` on weak devices)?
