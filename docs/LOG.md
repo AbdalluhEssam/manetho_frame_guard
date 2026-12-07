@@ -205,6 +205,7 @@ them are phone numbers. The full table is in MEASUREMENTS.md.
   run-length test tolerates small highlights on metal.
 - **No lifecycle handling.** Backgrounding the app does not stop the stream. Ten lines
   with `WidgetsBindingObserver`, left undone on purpose to keep the diff reviewable.
+  (Superseded at 14:35: it is implemented, see the entry at the end of this log.)
 
 # Reused code
 
@@ -298,3 +299,42 @@ threshold sweep is unchanged (2637 / 251 / 240 / 84 / 0), so the blur floor of 9
 
 Next: nothing here changes what the phone has to answer. The device table in
 MEASUREMENTS.md is still empty.
+## 14:35 - lifecycle handling, and the release build attempt
+
+Tried: implement the lifecycle handling that the earlier entry left out, then build a
+release APK to see whether R8 breaks anything.
+
+Expected: the lifecycle work to be small, and the release build to be the interesting
+part.
+
+Happened, lifecycle: done, and smaller than the ten lines it was described as.
+`lib/camera/lifecycle_policy.dart` maps `AppLifecycleState` to an action (resume, suspend,
+or nothing) so the mapping is unit testable without a camera; `inactive`, `hidden`,
+`paused` and `detached` all suspend, which is what the camera plugin's own example does.
+The screen is now a `WidgetsBindingObserver`: on suspend it resets the gate, clears the
+last report and stops the frame stream, so the capture button cannot stay unlocked on a
+verdict from before the app was hidden; on resume it calls `FrameStream.start()` rather
+than `resume()`, because `stop()` cancels the accelerometer subscription and only
+`start()` subscribes again. If the app comes back before the controller has finished
+opening, `_start()` sees the suspend flag and leaves the stream stopped, and the next
+resume starts it. `_capture` refuses to run while suspended.
+
+Happened, release build: it did not get built here, and the reason is this machine.
+`flutter build apk --release --target-platform android-arm64` was tried five times. With
+the template's `-Xmx8G` the kernel killed the Gradle JVM (`Out of memory: Killed process
+(java) total-vm:2902880kB, anon-rss:1120388kB`), and with the heap capped at 896m or
+1100m it either OOM-killed the same way or was still inside `:app:minifyReleaseWithR8`
+when the 100 s command window closed. Every retry restarts R8, so it never converged.
+Everything before R8 succeeds: kernel compile, AOT snapshot, Kotlin compile,
+`mergeReleaseStartupProfile`, `extractProguardFiles`. Nothing points at a missing keep
+rule; the run never reached the stage that reports missing classes.
+`flutter build appbundle` was not attempted for the same reason, and full-mode R8 (the AGP
+default) needs more memory than this box has.
+
+Next: run the release build on a machine with 8 GB or more. If R8 does complain there, the
+likely candidates are the CameraX and `jni` classes, and `android/app/proguard-rules.pro`
+is there and empty for exactly that. Release signing is the template's debug keystore, so
+a successful build there is still not a signed release.
+
+Tests: 52 -> 55 (three for the lifecycle mapping: resumed resumes, every
+not-in-front state suspends, and no state is left unmapped).

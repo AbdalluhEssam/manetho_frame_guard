@@ -88,7 +88,7 @@ passes and 59 px fails).
 
 ### Tests
 
-`flutter test`: 52 tests, 52 passed (`00:00 +52: All tests passed!`).
+`flutter test`: 55 tests, 55 passed (`00:01 +55: All tests passed!`).
 `flutter analyze`: no issues.
 
 ### Android build
@@ -100,8 +100,38 @@ package contains `classes.dex` and `lib/arm64-v8a/libflutter.so`, so the Dart co
 plugin registrations and the manifest all went through the Android toolchain, not only
 the Dart analyzer.
 
-Not covered by this: a release build (R8/minification), other ABIs, and anything at
-runtime on a phone. One environment requirement it exposed: the `:jni` module (from
+### Release build: attempted, did not fit this machine
+
+`flutter build apk --release --target-platform android-arm64` was attempted five times and
+did not produce an artefact here. The failure is the machine, not the code:
+
+- With the template's `org.gradle.jvmargs=-Xmx8G`, the kernel killed the Gradle JVM:
+  `Out of memory: Killed process (java) total-vm:2902880kB, anon-rss:1120388kB`. This box
+  has 2 GB of RAM and one vCPU.
+- With the heap capped (`-Xmx896m`, `-Xmx1100m`, `kotlin.daemon.jvmargs=-Xmx512m`,
+  `org.gradle.workers.max=1`) it either hit the same OOM kill or was still inside
+  `:app:minifyReleaseWithR8` when the 100 s command window closed. R8 is the single long
+  task, and every retry restarts it.
+- Everything before R8 succeeds: Dart kernel compile, the AOT snapshot, Kotlin compile,
+  `mergeReleaseStartupProfile`, `extractProguardFiles`, `mergeReleaseGeneratedProguardFiles`.
+  Nothing suggests a keep-rule is missing; the run never reached the point where a missing
+  class would be reported.
+- Not attempted: `flutter build appbundle` (same R8 step, plus bundletool, on the same
+  box), and full-mode R8, which is the AGP default and needs more memory than this
+  sandbox has.
+
+So: the release path is unproven here. Run it on a machine with at least 8 GB of RAM and
+it should be a `flutter build apk --release` away. If R8 does complain there, the likely
+candidates are the CameraX and `jni` classes; `android/app/proguard-rules.pro` exists for
+exactly that and is currently empty.
+
+Signing: the template signs release builds with the debug keystore
+(`signingConfig = signingConfigs.getByName("debug")` in `android/app/build.gradle.kts`),
+which is fine for a build test and not fine for distribution. Nothing here was signed for
+release.
+
+Not covered by the debug build above: other ABIs, and anything at runtime on a phone.
+The release build has its own section above, and it did not get built here. One environment requirement it exposed: the `:jni` module (from
 `path_provider_android`, via `jni` and `jni_flutter`) builds native code with CMake, so a
 machine without CMake stops with `[CXX1416] Could not find Ninja on PATH or in SDK CMake
 bin folders`. Install CMake from SDK Manager and it builds.

@@ -21,6 +21,8 @@ gate, unit tested against synthetic frames.
   phone".
 - Capture saves the full-resolution JPEG to the app documents directory and shows the
   four metric values from the moment of capture.
+- Going to the background stops the camera stream and closes the gate, so the button can
+  never be unlocked by a verdict from before the app was hidden.
 - A debug line under the chips shows preview fps, analysis fps, cost per frame and how
   many frames were dropped.
 
@@ -42,7 +44,7 @@ change either way, because it always reads a downscaled ROI.
 Tests and static analysis:
 
 ```bash
-flutter test      # 52 tests
+flutter test      # 55 tests
 flutter analyze   # no issues
 ```
 
@@ -55,7 +57,7 @@ dart run tool/threshold_sweep.dart      # Laplacian variance across subjects
 
 ## What is verified, and what is not
 
-Verified here: the four metric functions and the ROI maths against synthetic frames (52
+Verified here: the four metric functions and the ROI maths against synthetic frames (55
 tests), the gate state machine against a fake clock, the cost of one frame, and the
 variance numbers the blur threshold is based on.
 

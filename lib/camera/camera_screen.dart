@@ -12,6 +12,7 @@ import '../analysis/frame_check.dart';
 import '../analysis/quality_gate.dart';
 import '../ui/metric_chip.dart';
 import 'frame_stream.dart';
+import 'lifecycle_policy.dart';
 
 /// Preview, live verdicts, and a capture button the quality gate unlocks.
 class CameraScreen extends StatefulWidget {
@@ -21,7 +22,8 @@ class CameraScreen extends StatefulWidget {
   State<CameraScreen> createState() => _CameraScreenState();
 }
 
-class _CameraScreenState extends State<CameraScreen> {
+class _CameraScreenState extends State<CameraScreen>
+    with WidgetsBindingObserver {
   final QualityGate _gate = QualityGate();
 
   CameraController? _controller;
@@ -30,19 +32,81 @@ class _CameraScreenState extends State<CameraScreen> {
   FrameStreamStats _stats = FrameStreamStats.empty;
   bool _gateOpen = false;
   bool _capturing = false;
+
+  /// True while the app is not in front, so the stream is stopped on purpose
+  /// rather than by a failure.
+  bool _suspended = false;
   String? _error;
   String? _savedPath;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_start());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_shutdown());
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (cameraLifecycleAction(state)) {
+      case CameraLifecycleAction.resume:
+        unawaited(_resumeStream());
+      case CameraLifecycleAction.suspend:
+        unawaited(_suspendStream());
+      case CameraLifecycleAction.ignore:
+        break;
+    }
+  }
+
+  /// Stops the camera stream while the app is not in front.
+  ///
+  /// The gate is reset on the way down, not on the way up: a verdict from
+  /// before the app was backgrounded must not leave the capture button
+  /// unlocked when it comes back, because nothing was analysed in between.
+  Future<void> _suspendStream() async {
+    if (_suspended) return;
+    _suspended = true;
+    _gate.reset();
+    if (mounted) {
+      setState(() {
+        _gateOpen = false;
+        _report = null;
+      });
+    }
+    try {
+      await _stream?.stop();
+    } on CameraException {
+      // The platform may already have released the camera for us.
+    }
+  }
+
+  /// Starts the stream again when the app comes back.
+  ///
+  /// Uses [FrameStream.start] rather than `resume`: `stop()` cancels the
+  /// accelerometer subscription, and only `start()` subscribes again.
+  Future<void> _resumeStream() async {
+    if (!_suspended) return;
+    _suspended = false;
+    final stream = _stream;
+    if (stream == null) {
+      // The app came back before the camera finished opening. `_start` checks
+      // `_suspended` when it completes and leaves the stream stopped, so the
+      // next resume handles it.
+      return;
+    }
+    try {
+      await stream.start();
+    } on CameraException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = _cameraErrorMessage(error));
+    }
   }
 
   /// Tears the stream down before the controller, in that order.
@@ -104,6 +168,11 @@ class _CameraScreenState extends State<CameraScreen> {
         await controller.dispose();
         return;
       }
+      if (_suspended) {
+        // Backgrounded while the camera was opening: do not leave the stream
+        // running behind a paused UI.
+        await stream.stop();
+      }
       setState(() {
         _controller = controller;
         _stream = stream;
@@ -142,7 +211,7 @@ class _CameraScreenState extends State<CameraScreen> {
 
   Future<void> _capture() async {
     final controller = _controller;
-    if (controller == null || _capturing) return;
+    if (controller == null || _capturing || _suspended) return;
     setState(() => _capturing = true);
     final report = _report;
     try {
