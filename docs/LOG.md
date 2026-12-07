@@ -465,6 +465,10 @@ album. Its SHA-256 matched the app-private original. A temporary test build also
 published a synthetic JPEG through the same bridge. Xcode built the unsigned iOS
 device app. Flutter ran 60 tests successfully and the analyzer reported no issues.
 
+## 20:00 EET, 7 December 2026 - coin recording
+
+Recorded the app on a real coin, 13.4 s, handheld at 10-15 cm with the light to one side. The frame opened soft (Sharpness 19-24) and the button stayed locked at (0/8 clean frames). Tilting away from the glare and tapping to focus brought the coin into a clean streak, the counter filled and Capture unlocked. The capture saved, and the dialog confirmed the gallery copy with the values at capture: Brightness 140, Sharpness 2885, Glare 0.3%, Level 1.8 deg roll. No analysis constant changed for this session; it is the close-range coin evidence the limits section previously listed as missing.
+
 ## Entry provenance
 
 The labels below identify the work and evidence for each dated entry. The supplied
@@ -495,3 +499,4 @@ The undated summaries describe the original Linux build. The 17:05, 17:25, and
 | 17:13 · Handheld pitch cases | AI-assisted follow-up. Synthetic regression tests based on angles transcribed from the supplied recording. |
 | 17:25 · Shutter follows the tuning spec | AI-assisted follow-up implementing Abdalluh's spec. The agent checked the locked state on the physical PAX A920Pro over ADB. |
 | 17:34 · System gallery save | AI-assisted follow-up. The agent verified indexing and the JPEG checksum on the physical PAX A920Pro over ADB. |
+| 20:00 · Coin recording | Phone evidence from Abdalluh's recording. No code change. |
